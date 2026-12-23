@@ -9,7 +9,7 @@ env:
 
 on:
   push:
-    branches: [main]
+    branches: [main, ci/fork-test]
     paths:
       - ".github/**"
       - "src/**"
@@ -40,7 +40,7 @@ jobs:
   zig-fmt:
     name: zig fmt
 
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 15
 
     if: github.event.pull_request.draft == false
@@ -61,8 +61,8 @@ jobs:
     name: zig test using v8 in debug mode
     needs: zig-fmt
 
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 25
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     if: github.event.pull_request.draft == false
 
@@ -85,7 +85,7 @@ jobs:
     name: zig test
     needs: zig-fmt
 
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 15
 
     if: github.event.pull_request.draft == false
@@ -118,7 +118,7 @@ jobs:
     name: html tests in chrome
     needs: zig-fmt
 
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 15
 
     if: github.event.pull_request.draft == false
@@ -164,31 +164,3 @@ jobs:
         if: failure()
         run: cat test-server.log
 
-  bench-fmt:
-    name: perf-fmt
-    needs: zig-test-release
-    # The perf-fmt image is private to the organisation, so pulling it
-    # with GITHUB_TOKEN needs packages read on this job.
-    permissions:
-      contents: read
-      packages: read
-
-    runs-on: blacksmith-2vcpu-ubuntu-2404
-    timeout-minutes: 15
-
-    if: github.event_name != 'pull_request'
-
-    container:
-      image: ghcr.io/lightpanda-io/perf-fmt:latest
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
-
-    steps:
-      - name: download artifact
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: bench-results
-
-      - name: format and send json result
-        run: /perf-fmt bench-browser ${{ github.sha }} bench.json
